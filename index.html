@@ -197,7 +197,7 @@ const SEC=4,TIME=1200;let T=null,R=null;
 const PKEY='pendingLeads';
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 async function sendOnce(data,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);
-try{const r=await fetch(CONFIG.SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),signal:ctl.signal,redirect:'follow'});return await r.json()}finally{clearTimeout(t)}}
+try{const r=await fetch(CONFIG.SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),signal:ctl.signal,redirect:'follow',keepalive:true});return await r.json()}finally{clearTimeout(t)}}
 async function send(data){if(!CONFIG.SCRIPT_URL||CONFIG.SCRIPT_URL.startsWith('PASTE'))return {ok:true};
 let corsFail=0;
 for(let a=0;a<4;a++){try{const j=await sendOnce(data,25000);if(j&&(j.ok||j.error==='phone'||j.error==='bad_json'))return j}catch(e){if(e&&e.name==='TypeError')corsFail++}
@@ -328,8 +328,9 @@ if(!tm)return $('#e').textContent='Qulay dars vaqtini tanlang';
 extra={campaign:'Hello 2027!',parentPhone:pp,grade:g,school:sc,shift:'',time:tm};Object.assign(R,{first:fn,grade:g,school:sc,time:tm})}
 if(!$('#c').checked)return $('#e').textContent='Davom etish uchun roziligingizni belgilang';
 $('#sb').disabled=true;$('#sb').textContent='Yuborilmoqda…';R.name=nm;R.first=fn;R.phone=ph;
-const sr=await send({action:'lead',name:nm,phone:ph,score:R.c,total:R.n,level:R.skip?'Test topshirilmagan':LV[R.i].join(' · '),parts:R.parts,utm,website:$('#w').value,...extra});
-R.failed=sr.ok===false;R.parentPhone=extra.parentPhone||'';
+R.failed=false;R.parentPhone=extra.parentPhone||'';
+/* Natija darhol ko'rsatiladi, ariza orqa fonda yuboriladi; o'tmasa ogohlantirish chiqadi */
+const RR=R;send({action:'lead',name:nm,phone:ph,score:R.c,total:R.n,level:R.skip?'Test topshirilmagan':LV[R.i].join(' · '),parts:R.parts,utm,website:$('#w').value,...extra}).then(sr=>{if(sr.ok===false&&R===RR){R.failed=true;res()}});
 track('Lead',CAMP?{content_name:LV[R.i][0],content_category:'yangiyil'}:{content_name:LV[R.i][0]});res()}}
 
 const adminUrl=()=>{const g=R.grade&&R.grade!=='Boshqa'?`${R.school}-maktabda ${R.grade}da o'qiyman.`:`${R.school}-maktabda o'qiyman.`;
@@ -375,7 +376,7 @@ function resSkip(){app.innerHTML=`${logo()}<span class="tag">✅ Qabul qilindi</
 <a class="btn gold" href="${adminUrl()}" target="_blank" rel="noopener">Adminga yozish</a><a class="btn ghost" href="${CAMP_CFG.CHANNEL_URL}" target="_blank" rel="noopener">Compass School kanaliga qo'shilish</a>
 <h2>Darajangizni bilmoqchimisiz?</h2><p class="mut" style="margin-top:0">20 ta savol, 20 daqiqa. Natija adminga ham boradi.</p>
 <button class="btn ghost" id="lvt">Darajani bilish testini boshlash</button>`;$('#lvt').onclick=start}
-function res(){if(CAMP)track('Schedule',{content_category:'yangiyil'});if(R.skip)return resSkip();const L=LV[R.i];app.innerHTML=`${logo()}<span class="mut">${esc(R.name.split(' ')[0])}, natijangiz</span>
+function res(){if(CAMP&&!R.tracked){R.tracked=1;track('Schedule',{content_category:'yangiyil'})}if(R.skip)return resSkip();const L=LV[R.i];app.innerHTML=`${logo()}<span class="mut">${esc(R.name.split(' ')[0])}, natijangiz</span>
 <div class="big" style="margin:8px 0 4px">${R.c} / ${R.n}</div><b>to'g'ri javob</b>
 <div class="lv"><span class="mut small">Sizning darajangiz</span><h2 style="margin:4px 0 12px">${L[0]} · ${L[1]}</h2>
 ${['A1','A2','B1','B2','C1'].map((c,j)=>`<div class="m"><div><span>${c} savollari</span><span>${R.parts[j]} / ${SEC}</span></div><div class="bar"><i style="width:${R.parts[j]/SEC*100}%"></i></div></div>`).join('')}
