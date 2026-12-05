@@ -155,7 +155,8 @@ const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(
 const fmt=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
 const track=(ev,p)=>{try{window.fbq&&fbq('track',ev,p||{})}catch(e){}};
 const qs=new URLSearchParams(location.search);
-const utm=['utm_source','utm_campaign','utm_content','src'].map(k=>qs.get(k)).filter(Boolean).join(' / ');
+const TESTMODE=qs.has('test');
+const utm=['utm_source','utm_campaign','utm_content','src'].map(k=>qs.get(k)).filter(Boolean).join(' / ')||(TESTMODE?'qr':'');
 /* ===== Yangi yil kampaniyasi: havolada ?c=yangiyil bo'lsa yoqiladi ===== */
 const CAMP=/(^|\.)hello-2027\.github\.io$/.test(location.hostname)||['c','src','utm_campaign'].some(k=>(qs.get(k)||'').toLowerCase()==='yangiyil');
 const CAMP_CFG={
@@ -196,7 +197,20 @@ function send(data){if(!CONFIG.SCRIPT_URL||CONFIG.SCRIPT_URL.startsWith('PASTE')
 return fetch(CONFIG.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)}).catch(()=>{})}
 
 const BULBS=['#F6D98B','#D7263D','#4CC38A','#5AA9FF'];
-function introCamp(){
+function introTest(){
+app.innerHTML=`${logo()}
+<section class="hero" style="margin-top:18px">
+<p class="hello">Hello 2027!</p>
+<span class="gtag">Compass School va Ustozzoddan Yangi yil sovg'asi</span>
+<h1>Ingliz tili darajangizni bepul aniqlang</h1>
+<p class="lead">20 ta savol, 20 daqiqa. Natija darhol chiqadi: A1 dan C1 gacha.</p>
+<div class="facts" style="margin:4px 0 20px;width:100%"><div><b>20</b><span>savol</span></div><div><b>20</b><span>daqiqa</span></div><div><b>Bepul</b><span>natija darhol</span></div></div>
+<button class="btn gold" id="go">Testni boshlash</button>
+</section>
+<div class="note" style="margin-top:22px">🎁 <b>Hello 2027!</b> 7–10-sinf o'quvchilari uchun 1 oyda Beginnerni tugatish intensivi. Dekabrdagi darslar bepul. Batafsil test natijasidan keyin.</div>
+<div class="addr">📍 Parkent, markaziy chorraha, Humo binosi, 3-qavat<br>📞 <a href="tel:+998958037333">${CAMP_CFG.PHONE}</a></div>`;
+$('#go').onclick=start}
+function introCamp(){if(TESTMODE)return introTest();
 const garland=`<svg class="garland" viewBox="0 0 400 58" preserveAspectRatio="none" aria-hidden="true"><path d="M0 8 Q100 46 200 18 T400 10" fill="none" stroke="#3A4B70" stroke-width="2"/>${[[20,16],[60,28],[100,34],[140,32],[180,24],[220,17],[260,18],[300,22],[340,20],[380,13]].map(([x,y],k)=>`<circle cx="${x}" cy="${y+7}" r="5.5" fill="${BULBS[k%4]}" style="animation-delay:${(k%4)*.6}s;filter:drop-shadow(0 0 6px ${BULBS[k%4]})"/>`).join('')}</svg>`;
 const sp=(x,y,r,dl)=>`<path class="sp" style="animation-delay:${dl}s,${2+dl}s" d="M${x} ${y-r}L${x+r*.28} ${y-r*.28}L${x+r} ${y}L${x+r*.28} ${y+r*.28}L${x} ${y+r}L${x-r*.28} ${y+r*.28}L${x-r} ${y}L${x-r*.28} ${y-r*.28}Z" fill="#FFF3C4"/>`;
 const box=`<svg class="box" viewBox="0 0 220 210" aria-hidden="true"><defs>
@@ -225,6 +239,7 @@ ${box}
 <p class="cdl" id="cdl">Ro'yxat yopilishiga qoldi:</p>
 <div class="cd" id="cd"><div><b id="cdD">0</b><span>kun</span></div><div><b id="cdH">00</b><span>soat</span></div><div><b id="cdM">00</b><span>daqiqa</span></div><div><b id="cdS">00</b><span>soniya</span></div></div>
 <button class="btn gold" id="rgTop">Ro'yxatdan o'tish</button>
+<button class="btn ghost" id="goTop" style="max-width:420px">Darajamni bepul bilish (20 daqiqa)</button>
 </section>
 <div class="facts"><div><b>24-dekabr</b><span>kurs boshlanadi</span></div><div><b>Yanvar oxiri</b><span>Beginner tugaydi</span></div><div><b>2 guruh</b><span>14:00 va 16:00</span></div></div>
 <h2>Narx</h2>
@@ -246,7 +261,7 @@ const d=Math.floor(t/864e5);t%=864e5;el.textContent=d;$('#cdH').textContent=pad(
 const cdT=setInterval(tick,1000);tick();
 /* tugmalar */
 const toEnd=()=>{const e=$('#rgEnd');e.scrollIntoView({behavior:'smooth',block:'center'});e.animate([{transform:'scale(1)'},{transform:'scale(1.04)'},{transform:'scale(1)'}],{duration:600,delay:500,iterations:2})};
-$('#go').onclick=start;$('#rgTop').onclick=toEnd;$('#rgStick').onclick=toEnd;
+$('#go').onclick=start;$('#goTop').onclick=start;$('#rgTop').onclick=toEnd;$('#rgStick').onclick=toEnd;
 $('#rgEnd').onclick=()=>{track('InitiateCheckout',{content_category:'yangiyil'});R={parts:[0,0,0],c:0,n:PQ.length,i:0,skip:1};reg()};
 /* yopishqoq panel: hero tugmasi ko'rinmasa va oxirgi tugma ko'rinmasa chiqadi */
 if('IntersectionObserver' in window){const st=$('#stick'),vis={top:true,end:false};
