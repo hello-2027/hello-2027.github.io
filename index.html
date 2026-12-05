@@ -156,7 +156,7 @@ const fmt=s=>`${s/60|0}:${String(s%60).padStart(2,'0')}`;
 const track=(ev,p)=>{try{window.fbq&&fbq('track',ev,p||{})}catch(e){}};
 const qs=new URLSearchParams(location.search);
 const TESTMODE=qs.has('test');
-const utm=['utm_source','utm_campaign','utm_content','src'].map(k=>qs.get(k)).filter(Boolean).join(' / ')||(TESTMODE?'qr':'');
+const utm=['utm_source','utm_campaign','utm_content','src'].map(k=>qs.get(k)).filter(Boolean).join(' / ')||(TESTMODE?'qr':"noma'lum");
 /* ===== Yangi yil kampaniyasi: havolada ?c=yangiyil bo'lsa yoqiladi ===== */
 const CAMP=/(^|\.)hello-2027\.github\.io$/.test(location.hostname)||['c','src','utm_campaign'].some(k=>(qs.get(k)||'').toLowerCase()==='yangiyil');
 const CAMP_CFG={
