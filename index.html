@@ -193,8 +193,20 @@ const PQ=[
 const lvOf=c=>c<=5?0:c<=9?1:c<=13?2:c<=17?3:4;
 const LV_TIP=['Asoslardan boshlash kerak: to be, present simple va kundalik so\'zlar.','Asoslar bor. Endi o\'tgan zamon, kelasi zamon va savol tuzishni mustahkamlash kerak.','Yaxshi poydevor. Endi passive, present perfect va murakkab zamonlarga o\'tish vaqti.','Kuchli daraja. Endi shartli gaplar, murakkab grammatika va erkin speakingni rivojlantirish kerak.','Juda yuqori daraja. IELTS yoki CEFR imtihoniga tayyorlanish vaqti.'];
 const SEC=4,TIME=1200;let T=null,R=null;
-function send(data){if(!CONFIG.SCRIPT_URL||CONFIG.SCRIPT_URL.startsWith('PASTE'))return Promise.resolve();
-return fetch(CONFIG.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)}).catch(()=>{})}
+/* Arizani yuborish: javobni tekshiradi, 3 marta qayta urinadi; baribir o'tmasa telefonda saqlab, keyingi kirishda yuboradi */
+const PKEY='pendingLeads';
+const wait=ms=>new Promise(r=>setTimeout(r,ms));
+async function sendOnce(data,ms){const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms);
+try{const r=await fetch(CONFIG.SCRIPT_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data),signal:ctl.signal,redirect:'follow'});return await r.json()}finally{clearTimeout(t)}}
+async function send(data){if(!CONFIG.SCRIPT_URL||CONFIG.SCRIPT_URL.startsWith('PASTE'))return {ok:true};
+let corsFail=0;
+for(let a=0;a<4;a++){try{const j=await sendOnce(data,25000);if(j&&(j.ok||j.error==='phone'||j.error==='bad_json'))return j}catch(e){if(e&&e.name==='TypeError')corsFail++}
+if(a<3)await wait(1200*(a+1)+Math.random()*800)}
+if(corsFail>=3){try{await fetch(CONFIG.SCRIPT_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(data)});return {ok:true,unverified:true}}catch(e){}}
+try{const q=JSON.parse(localStorage.getItem(PKEY)||'[]');q.push(data);localStorage.setItem(PKEY,JSON.stringify(q.slice(-10)))}catch(e){}
+return {ok:false}}
+/* Oldin yuborilmay qolgan arizalarni qayta yuborish */
+(async()=>{try{const q=JSON.parse(localStorage.getItem(PKEY)||'[]');if(!q.length)return;localStorage.removeItem(PKEY);for(const d of q){await send(d)}}catch(e){}})();
 
 const BULBS=['#F6D98B','#D7263D','#4CC38A','#5AA9FF'];
 function introTest(){
@@ -316,12 +328,14 @@ if(!tm)return $('#e').textContent='Qulay dars vaqtini tanlang';
 extra={campaign:'Hello 2027!',parentPhone:pp,grade:g,school:sc,shift:'',time:tm};Object.assign(R,{first:fn,grade:g,school:sc,time:tm})}
 if(!$('#c').checked)return $('#e').textContent='Davom etish uchun roziligingizni belgilang';
 $('#sb').disabled=true;$('#sb').textContent='Yuborilmoqda…';R.name=nm;R.first=fn;R.phone=ph;
-await send({action:'lead',name:nm,phone:ph,score:R.c,total:R.n,level:R.skip?'Test topshirilmagan':LV[R.i].join(' · '),parts:R.parts,utm,website:$('#w').value,...extra});
+const sr=await send({action:'lead',name:nm,phone:ph,score:R.c,total:R.n,level:R.skip?'Test topshirilmagan':LV[R.i].join(' · '),parts:R.parts,utm,website:$('#w').value,...extra});
+R.failed=sr.ok===false;R.parentPhone=extra.parentPhone||'';
 track('Lead',CAMP?{content_name:LV[R.i][0],content_category:'yangiyil'}:{content_name:LV[R.i][0]});res()}}
 
 const adminUrl=()=>{const g=R.grade&&R.grade!=='Boshqa'?`${R.school}-maktabda ${R.grade}da o'qiyman.`:`${R.school}-maktabda o'qiyman.`;
 let t=`Assalomu alaykum! Ismim ${R.name}. ${g} Men Elzod ustozning ${R.time}dagi guruhiga yozilmoqchiman.`;
 if(!R.skip)t+=` Darajam: ${LV[R.i][1]} (${LV[R.i][0]}).`;
+if(R.failed)t+=` Telefonim: ${R.phone}. Ota-onamning raqami: ${R.parentPhone}.`;
 return CAMP_CFG.ADMIN_URL+'?text='+encodeURIComponent(t)};
 function giftBox(){const sp=(x,y,r,dl)=>`<path class="sp" style="animation-delay:${dl}s,${2+dl}s" d="M${x} ${y-r}L${x+r*.28} ${y-r*.28}L${x+r} ${y}L${x+r*.28} ${y+r*.28}L${x} ${y+r}L${x-r*.28} ${y+r*.28}L${x-r} ${y}L${x-r*.28} ${y-r*.28}Z" fill="#FFF3C4"/>`;
 const box=`<svg class="box" viewBox="0 0 220 210" aria-hidden="true"><defs>
@@ -350,12 +364,12 @@ return `<div class="hero" style="margin-top:6px">${giftBox()}
 ${d>0?`<p class="dl">Ro'yxat 20-dekabrda yopiladi, ${d} kun qoldi. Joylar soni: 40.</p>`:''}
 <a class="btn gold" href="${adminUrl()}" target="_blank" rel="noopener">Adminga yozish</a>
 <p class="mut small" style="text-align:center;margin-top:8px">Siz allaqachon ro'yxatdan o'tdingiz. Admin tez orada qo'ng'iroq qiladi.</p>`};
-const campNext=()=>`<h2>Hello 2027! intensivi</h2><div class="note">${R.i===0?'🎉 <b>Intensiv aynan siz uchun!</b> 1 oyda Beginnerni to\'liq tugatasiz va gapira boshlaysiz.':R.i===1?'Yaxshi natija! Intensiv siz uchun <b>kuchli takrorlash va speaking amaliyoti</b> bo\'ladi. Kirish suhbatida ustoz eng mos guruhni aytadi.':'Zo\'r! Darajangiz intensivdan yuqori. <b>Compass Schoolda sizga mos guruh bor</b>, admin qaysi biri to\'g\'ri kelishini aytadi.'}</div>
+const campNext=()=>`${R.failed?`<div class="note" style="border-color:#FF8A7A;background:rgba(255,138,122,.12)">⚠️ <b>Internet sababli ma'lumotingiz bizga yetib bormagan bo'lishi mumkin.</b> Iltimos, pastdagi "Adminga yozish" tugmasini bosing: xabar tayyor, faqat yuboring.</div>`:''}<h2>Hello 2027! intensivi</h2><div class="note">${R.i===0?'🎉 <b>Intensiv aynan siz uchun!</b> 1 oyda Beginnerni to\'liq tugatasiz va gapira boshlaysiz.':R.i===1?'Yaxshi natija! Intensiv siz uchun <b>kuchli takrorlash va speaking amaliyoti</b> bo\'ladi. Kirish suhbatida ustoz eng mos guruhni aytadi.':'Zo\'r! Darajangiz intensivdan yuqori. <b>Compass Schoolda sizga mos guruh bor</b>, admin qaysi biri to\'g\'ri kelishini aytadi.'}</div>
 <p class="mut" style="margin-top:0">🎁 Dekabrdagi darslar bepul, to'lov 2027-yil yanvardan (oyiga 490 000 so'm).</p>
 <p class="mut" style="margin-top:0">📞 <b style="color:var(--ink)">Keyingi qadam:</b> admin yaqin orada qo'ng'iroq qilib, ota-onangiz bilan 5–7 daqiqalik kirish suhbatiga vaqt belgilaydi. Ro'yxat 20-dekabrda yopiladi.</p>
 <a class="btn gold" href="${adminUrl()}" target="_blank" rel="noopener">Adminga yozish</a><a class="btn ghost" href="${CAMP_CFG.CHANNEL_URL}" target="_blank" rel="noopener">Compass School kanaliga qo'shilish</a>
 <button class="btn ghost" id="more">Kurs haqida batafsil ▾</button><div id="moreBox" hidden></div>`;
-function resSkip(){app.innerHTML=`${logo()}<span class="tag">✅ Qabul qilindi</span><h1>${esc(R.name.split(' ')[0])}, ro'yxatdan o'tdingiz!</h1>
+function resSkip(){app.innerHTML=`${logo()}<span class="tag">✅ Qabul qilindi</span><h1>${esc(R.name.split(' ')[0])}, ro'yxatdan o'tdingiz!</h1>${R.failed?`<div class="note" style="border-color:#FF8A7A;background:rgba(255,138,122,.12)">⚠️ <b>Internet sababli ma'lumotingiz bizga yetib bormagan bo'lishi mumkin.</b> Iltimos, pastdagi "Adminga yozish" tugmasini bosing: xabar tayyor, faqat yuboring.</div>`:''}
 <div class="note">🎁 Dekabrdagi darslar bepul, to'lov 2027-yil yanvardan (oyiga 490 000 so'm). Kurs 24-dekabrda boshlanadi va yanvar oxirida Beginnerni tugatasiz.</div>
 <p class="mut" style="margin-top:0">📞 <b style="color:var(--ink)">Keyingi qadam:</b> admin yaqin orada qo'ng'iroq qilib, ota-onangiz bilan 5–7 daqiqalik kirish suhbatiga vaqt belgilaydi. Adminga hozir o'zingiz ham yozib qo'yishingiz mumkin, xabar matni tayyor.</p>
 <a class="btn gold" href="${adminUrl()}" target="_blank" rel="noopener">Adminga yozish</a><a class="btn ghost" href="${CAMP_CFG.CHANNEL_URL}" target="_blank" rel="noopener">Compass School kanaliga qo'shilish</a>
